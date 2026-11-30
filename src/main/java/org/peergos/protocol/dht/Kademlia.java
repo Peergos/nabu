@@ -385,8 +385,16 @@ public class Kademlia extends StrictProtocolBinding<KademliaController> implemen
         Multiaddr[] multiaddrs = target.addresses.stream()
                 .map(a -> Multiaddr.fromString(a.toString()))
                 .filter(a -> ! a.has(Protocol.DNS) && ! a.has(Protocol.DNS4) && ! a.has(Protocol.DNS6))
+                .filter(Kademlia::isDialableCircuit)
                 .collect(Collectors.toList()).toArray(new Multiaddr[0]);
         return dial(us, PeerId.fromBase58(target.peerId.toBase58()), multiaddrs);
+    }
+
+    // RelayTransport throws synchronously on a circuit addr with no relay peer id
+    private static boolean isDialableCircuit(Multiaddr a) {
+        List<MultiaddrComponent> comps = a.getComponents();
+        int split = comps.indexOf(new MultiaddrComponent(Protocol.P2PCIRCUIT, null));
+        return split < 0 || comps.subList(0, split).stream().anyMatch(c -> c.getProtocol() == Protocol.P2P);
     }
 
     public CompletableFuture<Void> provideBlock(Multihash block, Host us, PeerAddresses ourAddrs) {
