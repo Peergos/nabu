@@ -11,6 +11,7 @@ import org.peergos.util.Logging;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -22,6 +23,7 @@ public class HttpProxyHandler extends Handler {
     private final HttpProxyService service;
 
     private static final String HTTP_REQUEST = "/http/";
+    private static final Set<String> FRAMING_HEADERS = Set.of("content-length", "transfer-encoding", "connection");
 
     public HttpProxyHandler(HttpProxyService service) {
         this.service = service;
@@ -61,9 +63,13 @@ public class HttpProxyHandler extends Handler {
                 response = service.proxyRequest(targetNodeId, request);
                 Headers reponseHeaders = httpExchange.getResponseHeaders();
                 for (Map.Entry<String, String> entry : response.headers.entrySet()) {
+                    // the body is framed again here, so the remote's framing would contradict ours
+                    if (FRAMING_HEADERS.contains(entry.getKey().toLowerCase()))
+                        continue;
                     reponseHeaders.set(entry.getKey(), entry.getValue());
                 }
-                httpExchange.sendResponseHeaders(response.statusCode, response.body.length);
+                // a length of 0 means chunked here, so an empty body is -1
+                httpExchange.sendResponseHeaders(response.statusCode, response.body.length == 0 ? -1 : response.body.length);
                 httpExchange.getResponseBody().write(response.body);
                 httpExchange.getResponseBody().flush();
             } else {
