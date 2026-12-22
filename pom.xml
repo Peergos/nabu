@@ -141,7 +141,20 @@
         <dependency>
             <groupId>com.github.peergos</groupId>
             <artifactId>jvm-libp2p</artifactId>
-            <version>0.21.19</version>
+            <version>0.21.20</version>
+        </dependency>
+        <!-- Hybrid post-quantum QUIC key exchange (X25519MLKEM768), with the JDK's ML-KEM. Core agent15 comes, under
+             its older coordinates, with jvm-libp2p's QUIC fork -->
+        <dependency>
+            <groupId>com.github.Peergos.agent15</groupId>
+            <artifactId>agent15-pqc</artifactId>
+            <version>051f70a8c4</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
