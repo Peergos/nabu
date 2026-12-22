@@ -214,7 +214,7 @@ public class EmbeddedIpfs {
         }
         portForwarders.forEach(PortForwarder::stop);
         blockProvider.ifPresent(PeriodicBlockProvider::stop);
-        dht.stopBootstrapThread();
+        dht.close();
         for (MDnsDiscovery m : mdns) {
             m.stop();
         }
