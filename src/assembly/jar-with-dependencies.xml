@@ -7,6 +7,12 @@
         <format>jar</format>
     </formats>
     <includeBaseDirectory>false</includeBaseDirectory>
+    <!-- agent15 and agent15-pqc both register key exchanges under the same service file name -->
+    <containerDescriptorHandlers>
+        <containerDescriptorHandler>
+            <handlerName>metaInf-services</handlerName>
+        </containerDescriptorHandler>
+    </containerDescriptorHandlers>
     <dependencySets>
         <dependencySet>
             <outputDirectory>/</outputDirectory>
