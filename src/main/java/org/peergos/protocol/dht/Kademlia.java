@@ -81,13 +81,21 @@ public class Kademlia extends StrictProtocolBinding<KademliaController> implemen
     }
 
     private AtomicBoolean running = new AtomicBoolean(false);
-    public void startBootstrapThread(Host us) {
+    private Thread bootstrapThread;
+
+    public synchronized void startBootstrapThread(Host us) {
+        if (running.get())
+            return;
         running.set(true);
-        new Thread(() -> {
+        bootstrapThread = new Thread(() -> {
             while (running.get()) {
                 try {
                     bootstrap(us);
-                    Thread.sleep(BOOTSTRAP_PERIOD_MILLIS);
+                    if (running.get())
+                        Thread.sleep(BOOTSTRAP_PERIOD_MILLIS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
                 } catch (Libp2pException e) {
                     if (! e.getMessage().contains("Transport is closed"))
                         e.printStackTrace();
@@ -95,11 +103,18 @@ public class Kademlia extends StrictProtocolBinding<KademliaController> implemen
                     t.printStackTrace();
                 }
             }
-        }, "Kademlia bootstrap").start();
+        }, "Kademlia bootstrap");
+        bootstrapThread.start();
     }
 
-    public void stopBootstrapThread() {
-        running.set(false);
+    public void close() {
+        stopBootstrapThread();
+        ioExec.shutdown();
+    }
+
+    public synchronized void stopBootstrapThread() {
+        if (running.getAndSet(false))
+            bootstrapThread.interrupt();
     }
 
     private boolean connectTo(Host us, PeerAddresses peer) {

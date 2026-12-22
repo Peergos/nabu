@@ -35,14 +35,27 @@ public class PeriodicBlockProvider {
     }
 
     private final AtomicBoolean running = new AtomicBoolean(false);
-    public void start() {
+    private volatile CompletableFuture<Void> stopped = new CompletableFuture<>();
+    private Thread reprovider;
+    private Thread newBlockProvider;
+
+    public synchronized void start() {
+        if (running.get())
+            return;
+        stopped = new CompletableFuture<>();
         running.set(true);
-        new Thread(this::run, "CidReprovider").start();
-        new Thread(this::provideNewBlocks, "NewCidProvider").start();
+        reprovider = new Thread(this::run, "CidReprovider");
+        newBlockProvider = new Thread(this::provideNewBlocks, "NewCidProvider");
+        reprovider.start();
+        newBlockProvider.start();
     }
 
-    public void stop() {
-        running.set(false);
+    public synchronized void stop() {
+        if (!running.getAndSet(false))
+            return;
+        stopped.complete(null);
+        reprovider.interrupt();
+        newBlockProvider.interrupt();
     }
 
     public void run() {
@@ -53,7 +66,11 @@ public class PeriodicBlockProvider {
                 publish(getBlocks.get());
                 long t1 = System.currentTimeMillis();
                 LOG.info("Finished block provider run in " + (t1 - t0)/1_000 + "s");
-                Thread.sleep(reprovideIntervalMillis);
+                if (running.get())
+                    Thread.sleep(reprovideIntervalMillis);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (Throwable e) {
                 LOG.log(Level.WARNING, e.getMessage(), e);
             }
@@ -67,6 +84,9 @@ public class PeriodicBlockProvider {
                 if (c != null) {
                     publish(Stream.of(c));
                 }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (Throwable e) {
                 LOG.log(Level.WARNING, e.getMessage(), e);
             }
@@ -79,9 +99,9 @@ public class PeriodicBlockProvider {
         List<CompletableFuture<Void>> published = blocks.parallel()
                 .map(ref -> publish(ref, ourAddrs))
                 .collect(Collectors.toList());
-        for (CompletableFuture<Void> fut : published) {
-            fut.join();
-        }
+        // A peer may disconnect during shutdown without completing its publication.
+        CompletableFuture.anyOf(stopped, CompletableFuture.allOf(
+                published.toArray(CompletableFuture[]::new))).join();
     }
 
     public CompletableFuture<Void> publish(Cid h, PeerAddresses ourAddrs) {
