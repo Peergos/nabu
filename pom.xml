@@ -141,7 +141,7 @@
         <dependency>
             <groupId>com.github.peergos</groupId>
             <artifactId>jvm-libp2p</artifactId>
-            <version>3ec033e8</version>
+            <version>0.21.20</version>
         </dependency>
         <!-- Hybrid post-quantum QUIC key exchange (X25519MLKEM768), with the JDK's ML-KEM. Core agent15 comes, under
              its older coordinates, with jvm-libp2p's QUIC fork -->
