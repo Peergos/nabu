@@ -169,7 +169,7 @@ public class EmbeddedPeer {
             records.close();
         }
         portForwarders.forEach(PortForwarder::stop);
-        dht.stopBootstrapThread();
+        dht.close();
         for (MDnsDiscovery m : mdns) {
             m.stop();
         }
